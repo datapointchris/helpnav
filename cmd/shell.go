@@ -25,13 +25,13 @@ var shellCmd = goclikit.AsNamespace(&cobra.Command{
 	Use:     "shell",
 	GroupID: groupTool,
 	Short:   "The blocks your shell loads from helpnav",
-	Example: `  eval "$(helpnav shell widgets zsh)"          load the zsh widget for this shell
+	Example: `  eval "$(helpnav shell widgets zsh)"          load the zsh widget in this shell
   helpnav shell widgets zsh                    read the block before loading it`,
 })
 
 var widgetsCmd = &cobra.Command{
 	Use:   "widgets <shell>",
-	Short: "Print the line-editor block that lands a browsed command on the prompt",
+	Short: "Print a block that lands a command on the prompt",
 	Long: `Print the line-editor block that turns helpnav into a keystroke.
 
 Bound to a key, the widget reads the tool you have already started typing,

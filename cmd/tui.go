@@ -40,7 +40,7 @@ const (
 var tuiCmd = &cobra.Command{
 	Use:     "tui <tool>",
 	GroupID: groupBrowse,
-	Short:   "Browse one tool's help as a tree, and print the command you stop on",
+	Short:   "Browse a tool's help tree and print the command you stop on",
 	Long: `Browse one tool's help as a tree, and print the command you stop on.
 
 Three columns show where you came from, the commands here, and the help of the
