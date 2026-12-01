@@ -21,7 +21,7 @@ func runLine(t *testing.T, args ...string) error {
 	os.Args = append([]string{"helpnav"}, args...)
 	t.Cleanup(func() {
 		os.Args = original
-		depthFlag, onceFlag, jsonFlag = 0, false, false
+		depthFlag, onceFlag, jsonFlag = depthBound{}, false, false
 	})
 	return execute(context.Background(), autoupdate.Config{Suppress: true})
 }
@@ -35,6 +35,7 @@ func TestAMistypedWordIsRefusedByName(t *testing.T) {
 		want string
 	}{
 		{[]string{"tui", "no-such-tool"}, `"no-such-tool" is not a command on PATH`},
+		{[]string{"tui", "--depth", "-1", "no-such-tool"}, `a depth cannot be negative`},
 		{[]string{"shell", "bogus"}, `unknown command "bogus" for "helpnav shell"`},
 		{[]string{"shell", "bogus", "--json"}, `unknown command "bogus" for "helpnav shell"`},
 		{[]string{"shell", "bogus", "--help"}, `unknown command "bogus" for "helpnav shell"`},

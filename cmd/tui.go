@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,10 +22,35 @@ import (
 )
 
 var (
-	depthFlag int
+	depthFlag depthBound
 	onceFlag  bool
 	jsonFlag  bool
 )
+
+// depthBound is --depth, a number of words the parser refuses below zero.
+// pflag's own int accepts a negative, and the reader treats every value under
+// one as its built-in bound, so a typed -1 would read as deep as an omitted
+// flag and say nothing. Zero stays that bound, because a read stopped at the
+// tool's own name leaves no command to browse.
+type depthBound struct{ words int }
+
+func (d *depthBound) Set(raw string) error {
+	words, err := strconv.Atoi(raw)
+	if err != nil {
+		return errors.New("a depth is counted in whole words")
+	}
+	if words < 0 {
+		return errors.New("a depth cannot be negative; the smallest is 0")
+	}
+	d.words = words
+	return nil
+}
+
+// String starts at "0", which pflag reads as a zero value and prints no
+// default for, so the help line alone says what an omitted flag does.
+func (d *depthBound) String() string { return strconv.Itoa(d.words) }
+
+func (d *depthBound) Type() string { return "int" }
 
 // errNoTerminal refuses a browser nobody could drive, rather than waiting on a
 // keyboard nobody holds.
@@ -70,8 +96,8 @@ prints. With no terminal and neither flag, helpnav tui refuses.`,
 }
 
 func init() {
-	tuiCmd.Flags().IntVar(&depthFlag, "depth", 0,
-		"how many words deep to read (0 reads far enough for a hand-written tool)")
+	tuiCmd.Flags().Var(&depthFlag, "depth",
+		"words past the tool's name to read (0 keeps the built-in bound)")
 	tuiCmd.Flags().BoolVar(&onceFlag, "once", false, "print the screen the browser opens on at COLUMNS by LINES, then exit")
 	tuiCmd.Flags().BoolVar(&jsonFlag, "json", false, "print the command tree the browser opens on as JSON to stdout")
 	rootCmd.AddCommand(tuiCmd)
@@ -106,7 +132,7 @@ func runTUI(out io.Writer, binary string) error {
 	if !term.IsTerminal(os.Stdin.Fd()) || !term.IsTerminal(os.Stderr.Fd()) {
 		return goclikit.UsageError(errNoTerminal)
 	}
-	argv, err := tui.Run(binary, depthFlag)
+	argv, err := tui.Run(binary, depthFlag.words)
 	if err != nil {
 		return err
 	}
@@ -122,7 +148,7 @@ func runTUI(out io.Writer, binary string) error {
 // diff rather than a terminal.
 func printFrame(out io.Writer, binary string) error {
 	width, height := printedframe.Size(onceFallbackWidth, onceFallbackHeight)
-	frame, err := tui.Once(binary, depthFlag, width, height)
+	frame, err := tui.Once(binary, depthFlag.words, width, height)
 	if err != nil {
 		return err
 	}
@@ -135,7 +161,7 @@ func printFrame(out io.Writer, binary string) error {
 
 // printTree prints the command tree the browser opens on, as --json.
 func printTree(out io.Writer, binary string) error {
-	tool, err := tui.Tree(binary, depthFlag)
+	tool, err := tui.Tree(binary, depthFlag.words)
 	if err != nil {
 		return err
 	}
