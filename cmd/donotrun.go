@@ -14,7 +14,7 @@ import (
 var doNotRunCmd = &cobra.Command{
 	Use:     "do-not-run",
 	GroupID: groupTool,
-	Short:   "List the tools helpnav never starts, and the file to edit",
+	Short:   "List tools helpnav never starts, and the file to edit",
 	Long: `List the tools helpnav refuses to read.
 
 Reading a tool means starting it, and a few programs answer --help by opening a
