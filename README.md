@@ -182,9 +182,10 @@ screen says `reading <tool>…` until the tree arrives. `q` works throughout.
 A surface too large to read up front is read one level at a time. aws is read
 this way: a service's operations are read the first time you step into it.
 
-The walk stops four words past the tool's own name. kubectl, docker and gh nest
-three words deep, so the bound cuts nothing from them. `--depth` raises it for a
-surface that goes further.
+The walk stops at clisurface's built-in bound, `clisurface.DefaultMaxDepth`
+words past the tool's own name. A command at the bound reads
+`children_complete: false` in `--json`. `--depth` raises the bound for a surface
+that goes further.
 
 ## clisurface does the reading, so helpnav works on tools that know nothing about it
 
