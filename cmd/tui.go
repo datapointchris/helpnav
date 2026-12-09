@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"strconv"
@@ -119,7 +120,7 @@ func runTUI(out io.Writer, binary string) error {
 	// closes. A name that resolves to nothing is the caller's mistake and exits
 	// 2. A tool that is there and prints no help is still clisurface's to report.
 	if _, err := exec.LookPath(binary); err != nil {
-		return goclikit.UsageError(fmt.Errorf("helpnav: %q is not a command on PATH, so there is no help to read", binary))
+		return goclikit.UsageError(noProgramAt(binary))
 	}
 	switch {
 	case jsonFlag:
@@ -141,6 +142,26 @@ func runTUI(out io.Writer, binary string) error {
 	}
 	_, err = fmt.Fprintln(out, strings.Join(argv, " "))
 	return err
+}
+
+// noProgramAt says what stands where LookPath found no program. LookPath
+// searches PATH only for a bare name. A name with a slash is a path the caller
+// typed, so the error describes the file at that path rather than PATH.
+func noProgramAt(binary string) error {
+	if !strings.Contains(binary, "/") {
+		return fmt.Errorf("helpnav: %q is not a command on PATH, so there is no help to read", binary)
+	}
+	info, err := os.Stat(binary)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("helpnav: %q does not exist", binary)
+	case err != nil:
+		return fmt.Errorf("helpnav: %w", err)
+	case info.IsDir():
+		return fmt.Errorf("helpnav: %q is a directory, not a program", binary)
+	default:
+		return fmt.Errorf("helpnav: %q is not executable", binary)
+	}
 }
 
 // printFrame draws the screen the browser opens on. A frame bound for a file
