@@ -88,7 +88,7 @@ prints. With no terminal and neither flag, helpnav tui refuses.`,
   CMD=$(helpnav tui docker)     the screen on stderr, the command on stdout
   COLUMNS=160 LINES=50 helpnav tui uv --once > frame.txt
   helpnav tui uv --json | jq '.root.children[].argv | join(" ")'`,
-	Args:          cobra.ExactArgs(1),
+	Args:          oneTool,
 	SilenceErrors: true,
 	SilenceUsage:  true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -102,6 +102,18 @@ func init() {
 	tuiCmd.Flags().BoolVar(&onceFlag, "once", false, "print the screen the browser opens on at COLUMNS by LINES, then exit")
 	tuiCmd.Flags().BoolVar(&jsonFlag, "json", false, "print the command tree the browser opens on as JSON to stdout")
 	rootCmd.AddCommand(tuiCmd)
+}
+
+// oneTool accepts the one tool helpnav tui reads. A bare call is left to
+// cobra's count check, which goclikit answers with this command's help. Words
+// after the tool usually name a subcommand, which is reached by opening the
+// tool and walking to it, so the refusal names the words and that walk.
+func oneTool(cmd *cobra.Command, args []string) error {
+	if len(args) < 2 {
+		return cobra.ExactArgs(1)(cmd, args)
+	}
+	return goclikit.UsageError(fmt.Errorf("%s takes one tool, and was given %q; open %s and walk to %s",
+		cmd.CommandPath(), strings.Join(args, " "), args[0], strings.Join(args[1:], " ")))
 }
 
 // runTUI opens the reader on one tool and prints whatever command it was
