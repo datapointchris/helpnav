@@ -98,7 +98,7 @@ prints. With no terminal and neither flag, helpnav tui refuses.`,
 
 func init() {
 	tuiCmd.Flags().Var(&depthFlag, "depth",
-		"words past the tool's name to read (0 keeps the built-in bound)")
+		fmt.Sprintf("words past the tool's name to read (0 keeps the built-in bound of %d)", clisurface.DefaultMaxDepth))
 	tuiCmd.Flags().BoolVar(&onceFlag, "once", false, "print the screen the browser opens on at COLUMNS by LINES, then exit")
 	tuiCmd.Flags().BoolVar(&jsonFlag, "json", false, "print the command tree the browser opens on as JSON to stdout")
 	rootCmd.AddCommand(tuiCmd)
