@@ -452,16 +452,15 @@ func column(rows []string, cursor, width, height int, active bool) string {
 	return b.String()
 }
 
-// Run opens the browser and returns the command the reader stopped on.
-//
-// The interface is drawn on stderr so stdout carries only the answer. That is
-// what lets `$(helpnav tui docker)` work: the browser paints on the terminal while
-// the chosen command goes down the pipe.
-func Run(binary string, depth int) ([]string, error) {
+// Run opens the browser and returns the command the reader stopped on. It reads
+// keys from keys and draws on screen, and the caller has checked that both are
+// a terminal.
+func Run(binary string, depth int, keys, screen *os.File) ([]string, error) {
 	program := tea.NewProgram(
 		New(binary, depth),
 		tea.WithAltScreen(),
-		tea.WithOutput(os.Stderr),
+		tea.WithInput(keys),
+		tea.WithOutput(screen),
 	)
 	final, err := program.Run()
 	if err != nil {

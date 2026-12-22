@@ -141,12 +141,14 @@ func runTUI(out io.Writer, binary string) error {
 	case onceFlag:
 		return printFrame(out, binary)
 	}
-	// The screen reads keys from stdin and draws on stderr, so those two are the
-	// terminal it needs. Stdout is left free to be the pipe carrying the command.
-	if !term.IsTerminal(os.Stdin.Fd()) || !term.IsTerminal(os.Stderr.Fd()) {
+	// The browser draws on stderr so stdout carries only the answer. That is what
+	// lets `$(helpnav tui docker)` work: the browser paints on the terminal while
+	// the chosen command goes down the pipe.
+	keys, screen := os.Stdin, os.Stderr
+	if !term.IsTerminal(keys.Fd()) || !term.IsTerminal(screen.Fd()) {
 		return goclikit.UsageError(errNoTerminal)
 	}
-	argv, err := tui.Run(binary, depthFlag.words)
+	argv, err := tui.Run(binary, depthFlag.words, keys, screen)
 	if err != nil {
 		return err
 	}
