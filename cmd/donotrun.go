@@ -3,9 +3,10 @@ package cmd
 import (
 	"bufio"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -80,16 +81,21 @@ func doNotRunPath() string {
 }
 
 // doNotRun reports why a tool must not be read, and whether it is listed at all.
+func doNotRun(binary string) (string, bool) {
+	reason, listed := doNotRunReasons()[binary]
+	return reason, listed
+}
+
+// doNotRunReasons is every listed tool and why it is listed: the built-in list,
+// then the person's file, whose reason wins where both name a tool.
 //
 // A missing or unreadable file is not an error. The built-in list still stands,
 // and refusing to browse anything because a config file is absent would be a
 // worse failure than the one this prevents.
-func doNotRun(binary string) (string, bool) {
-	if reason, listed := readDoNotRunFile()[binary]; listed {
-		return reason, true
-	}
-	reason, listed := builtinDoNotRun[binary]
-	return reason, listed
+func doNotRunReasons() map[string]string {
+	reasons := maps.Clone(builtinDoNotRun)
+	maps.Copy(reasons, readDoNotRunFile())
+	return reasons
 }
 
 func readDoNotRunFile() map[string]string {
@@ -141,23 +147,10 @@ func refuseToRun(binary string) error {
 
 // doNotRunList is every listed tool with its reason, for `helpnav do-not-run`.
 func doNotRunList() []string {
-	merged := map[string]string{}
-	for name, reason := range builtinDoNotRun {
-		merged[name] = reason
-	}
-	for name, reason := range readDoNotRunFile() {
-		merged[name] = reason
-	}
-
-	names := make([]string, 0, len(merged))
-	for name := range merged {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
-	rows := make([]string, 0, len(names))
-	for _, name := range names {
-		rows = append(rows, fmt.Sprintf("%-18s %s", name, merged[name]))
+	reasons := doNotRunReasons()
+	rows := make([]string, 0, len(reasons))
+	for _, name := range slices.Sorted(maps.Keys(reasons)) {
+		rows = append(rows, fmt.Sprintf("%-18s %s", name, reasons[name]))
 	}
 	return rows
 }
