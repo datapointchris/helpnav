@@ -186,9 +186,7 @@ func TestAnUnreadCommandIsPendingUntilFilled(t *testing.T) {
 		{Name: "ls", Path: []string{"s3", "ls"}},
 		{Name: "cp", Path: []string{"s3", "cp"}},
 	}
-	if !n.Fill(filled) {
-		t.Fatal("Fill reported nothing was waiting")
-	}
+	Fill(n.Selected(), filled)
 	if n.Pending() {
 		t.Error("still pending after being filled")
 	}
@@ -200,30 +198,5 @@ func TestAnUnreadCommandIsPendingUntilFilled(t *testing.T) {
 	}
 	if got := strings.Join(n.Command(), " "); got != "aws s3 ls" {
 		t.Errorf("command = %q, want aws s3 ls", got)
-	}
-}
-
-// Filling a command that was already read would replace what a walk found with
-// whatever a second read returned.
-func TestFillingAnAlreadyReadCommandDoesNothing(t *testing.T) {
-	tool := &clisurface.Tool{
-		Binary: "demo",
-		Root: &clisurface.Node{Name: "demo", Children: []*clisurface.Node{
-			{Name: "one", Path: []string{"one"}, Children: []*clisurface.Node{
-				{Name: "kept", Path: []string{"one", "kept"}},
-			}},
-		}},
-	}
-	n := New(tool)
-
-	if n.Pending() {
-		t.Error("a command that was read reported as pending")
-	}
-	if n.Fill([]*clisurface.Node{{Name: "replaced"}}) {
-		t.Error("Fill claimed a read command was waiting")
-	}
-	n.Enter()
-	if got := n.Children()[0].Name; got != "kept" {
-		t.Errorf("child = %q, want kept — a second read overwrote the first", got)
 	}
 }

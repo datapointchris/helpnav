@@ -125,19 +125,14 @@ func (n *Nav) Pending() bool {
 	return sel != nil && sel.Unread
 }
 
-// Fill gives the selected command the children that were read for it, and
-// reports whether it was waiting for them.
+// Fill gives node the children that were read for it. The caller names the
+// node, because the cursor may have moved on while the read ran.
 //
 // The node is shared with the tree it came from, so filling it here is what
 // makes the second visit free.
-func (n *Nav) Fill(children []*clisurface.Node) bool {
-	sel := n.Selected()
-	if sel == nil || !sel.Unread {
-		return false
-	}
-	sel.Children = children
-	sel.Unread = false
-	return true
+func Fill(node *clisurface.Node, children []*clisurface.Node) {
+	node.Children = children
+	node.Unread = false
 }
 
 // Leave returns to the parent command and reports whether it moved. The cursor

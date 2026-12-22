@@ -109,9 +109,13 @@ func jump(direction int) func(*Model) tea.Cmd {
 func (m *Model) descend() tea.Cmd {
 	if m.nav.Pending() {
 		// Named but not read. Fetching happens in a command so the interface
-		// stays alive while it does.
-		m.reading = true
-		return fill(m.nav.Binary(), m.nav.Selected().Path, m.depth, m.textWidth())
+		// stays alive while it does, which leaves the key free to be pressed again.
+		node := m.nav.Selected()
+		if m.filling[node] {
+			return nil
+		}
+		m.filling[node] = true
+		return fill(m.nav.Binary(), node, m.depth, m.textWidth())
 	}
 	if m.nav.Enter() {
 		m.syncPreview()

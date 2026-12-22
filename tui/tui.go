@@ -41,9 +41,12 @@ const footerSectionWidth = 20
 // surfaceMsg carries a finished reading back into the loop.
 type surfaceMsg struct{ tool *clisurface.Tool }
 
-// filledMsg carries the children of one command that had been named but not
-// read, for a surface too large to read whole.
-type filledMsg struct{ node *clisurface.Node }
+// filledMsg carries the children read for node, a command that had been named
+// but not read, for a surface too large to read whole.
+type filledMsg struct {
+	node     *clisurface.Node
+	children []*clisurface.Node
+}
 
 // failedMsg carries a reading that could not be done, which is what a name that
 // is not on PATH produces.
@@ -68,6 +71,10 @@ type Model struct {
 	// help, so a section closed in one stays closed in the next that prints it.
 	folds map[string]bool
 
+	// filling holds each command whose children are being read, so stepping into
+	// one again while its read runs does not start a second.
+	filling map[*clisurface.Node]bool
+
 	width   int
 	height  int
 	sized   bool
@@ -82,7 +89,7 @@ type Model struct {
 
 // New builds a browser that will read binary once it knows how wide it is.
 func New(binary string, depth int) Model {
-	return Model{binary: binary, depth: depth, folds: map[string]bool{}}
+	return Model{binary: binary, depth: depth, folds: map[string]bool{}, filling: map[*clisurface.Node]bool{}}
 }
 
 // Init is the first Cmd the runtime runs. Nothing happens yet: reading the tool
@@ -118,15 +125,15 @@ func Tree(binary string, depth int) (*clisurface.Tool, error) {
 	return clisurface.Extract(binary, readOptions(depth, nil))
 }
 
-// fill reads the children of one command that the first walk named but did not
-// read, so descending into it costs one read rather than the whole tree.
-func fill(binary string, path []string, depth, width int) tea.Cmd {
+// fill reads the children of node, a command that the first walk named but did
+// not read, so descending into it costs one read rather than the whole tree.
+func fill(binary string, node *clisurface.Node, depth, width int) tea.Cmd {
 	return func() tea.Msg {
-		node, err := clisurface.ExtractAt(binary, path, readOptions(depth, clisurface.DisplayRunner(width)))
+		found, err := clisurface.ExtractAt(binary, node.Path, readOptions(depth, clisurface.DisplayRunner(width)))
 		if err != nil {
 			return failedMsg{err}
 		}
-		return filledMsg{node}
+		return filledMsg{node: node, children: found.Children}
 	}
 }
 
@@ -158,10 +165,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case filledMsg:
-		m.reading = false
+		delete(m.filling, msg.node)
 		// Enter only after the children are attached, so the descent lands on a
-		// level with something to draw.
-		if m.nav.Fill(msg.node.Children) && m.nav.Enter() {
+		// level with something to draw, and only while the cursor is still on
+		// the command they belong to.
+		nav.Fill(msg.node, msg.children)
+		if m.nav.Selected() == msg.node && m.nav.Enter() {
 			m.syncPreview()
 		}
 		return m, nil
