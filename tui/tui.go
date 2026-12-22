@@ -301,7 +301,7 @@ func (m Model) helpPane() string {
 // column whatever the scroll, so the help never has to be paged back to learn
 // whose it is.
 func (m Model) band(width int) string {
-	words := append([]string{m.nav.Binary()}, m.previewed().Path...)
+	words := m.nav.Command()
 	segments := slices.Clone(words)
 	if section, ok := m.help.Sticky(); ok {
 		segments = append(segments, section.Name)

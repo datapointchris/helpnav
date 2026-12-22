@@ -19,6 +19,7 @@ import (
 	"github.com/datapointchris/gotermboard/printedframe"
 	"github.com/spf13/cobra"
 
+	"github.com/datapointchris/helpnav/nav"
 	"github.com/datapointchris/helpnav/tui"
 )
 
@@ -250,7 +251,7 @@ func newCommandTree(tool *clisurface.Tool, readAt time.Time) commandTree {
 }
 
 func newCommandShown(binary string, node *clisurface.Node) commandShown {
-	argv := append([]string{binary}, node.Path...)
+	argv := nav.Argv(binary, node)
 	shown := commandShown{
 		// The last word of argv, so the root's is the binary however it was read.
 		Name:     argv[len(argv)-1],

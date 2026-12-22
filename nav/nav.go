@@ -162,7 +162,11 @@ func (n *Nav) Command() []string {
 	if target == nil {
 		target = n.Node()
 	}
-	argv := make([]string, 0, len(target.Path)+1)
-	argv = append(argv, n.binary)
-	return append(argv, target.Path...)
+	return Argv(n.binary, target)
+}
+
+// Argv is what a person types to run node: the tool, then the words that reach
+// the command. The slice is the caller's own to keep or append to.
+func Argv(binary string, node *clisurface.Node) []string {
+	return append([]string{binary}, node.Path...)
 }
