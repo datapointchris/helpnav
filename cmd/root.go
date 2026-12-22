@@ -37,6 +37,7 @@ too. A tool that opens a window rather than printing is named in
 ` + "`helpnav do-not-run`" + ` and is never started.`,
 	Example: `  helpnav tui docker                     print the docker command you stop on
   helpnav tui helpnav                    this tool, read by itself
+  helpnav tui uv --json                  uv's command tree as JSON, with no screen
   eval "$(helpnav shell widgets zsh)"    land the command at the zsh prompt
   helpnav do-not-run                     the tools helpnav never starts`,
 	SilenceErrors: true,
