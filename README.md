@@ -178,7 +178,10 @@ learn that, which is the cost the list exists to avoid.
 
 ## A read costs the tool's startup, not helpnav's
 
-Each command in the tree costs one start of the tool. helpnav reads sibling
+Most commands in the tree cost one start of the tool. A cobra tool costs about
+two for each, because its completion callback is asked as well as its help. Some
+tools list their whole tree on one screen. Those are started again only for a
+command whose row leaves its verbs to its own screen. helpnav reads sibling
 commands concurrently, as many at once as the machine has CPUs. A compiled tool
 starts in milliseconds, so its whole tree arrives quickly. A Python tool takes
 about a fifth of a second to start, so a large one takes seconds to arrive. The
