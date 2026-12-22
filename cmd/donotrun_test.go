@@ -40,6 +40,9 @@ func TestTheBuiltinListStandsWithoutAConfigFile(t *testing.T) {
 	if _, listed := doNotRun("claude-desktop"); !listed {
 		t.Error("claude-desktop was not listed")
 	}
+	if _, listed := doNotRun("/opt/claude/claude-desktop"); !listed {
+		t.Error("claude-desktop typed as a path was not listed")
+	}
 	if _, listed := doNotRun("docker"); listed {
 		t.Error("docker was listed; an ordinary CLI must stay readable")
 	}

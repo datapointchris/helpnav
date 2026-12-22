@@ -81,8 +81,16 @@ func doNotRunPath() string {
 }
 
 // doNotRun reports why a tool must not be read, and whether it is listed at all.
+//
+// A path starts the same program that its last word names, so a tool typed as
+// /usr/bin/bitwarden is refused as bitwarden is. The whole path is looked up
+// first, because the file may list one.
 func doNotRun(binary string) (string, bool) {
-	reason, listed := doNotRunReasons()[binary]
+	reasons := doNotRunReasons()
+	if reason, listed := reasons[binary]; listed {
+		return reason, true
+	}
+	reason, listed := reasons[filepath.Base(binary)]
 	return reason, listed
 }
 
