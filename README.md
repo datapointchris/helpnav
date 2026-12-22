@@ -145,8 +145,13 @@ load it.
 ## `do-not-run` — reading a tool means starting it, so some tools are never read
 
 ```bash
-helpnav do-not-run  # every listed tool, its reason, and the file you add to
+helpnav do-not-run                                 # every listed tool, its reason, and the file you add to
+helpnav do-not-run --json | jq -r '.tools[].name'  # the same list for a program
 ```
+
+The list goes to stdout and the file's name to stderr, so a pipe carries only
+tools. `--json` prints both as one document.
+[`cmd/do-not-run.schema.json`](cmd/do-not-run.schema.json) holds its shape.
 
 helpnav asks a tool for `--help` at each level. Where the framework has a
 completion callback, it asks that too. A few tools print help no reader can

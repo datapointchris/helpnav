@@ -14,7 +14,7 @@ import (
 // runLine drives the command line through execute, the path main takes, with
 // the update check suppressed. goclikit resolves the command from os.Args, so
 // the line goes there rather than through SetArgs. Cobra keeps a flag's value
-// from one run to the next, so tui's are put back after each.
+// from one run to the next, so each is put back after the run.
 func runLine(t *testing.T, args ...string) error {
 	t.Helper()
 	original := os.Args
@@ -22,6 +22,7 @@ func runLine(t *testing.T, args ...string) error {
 	t.Cleanup(func() {
 		os.Args = original
 		depthFlag, onceFlag, jsonFlag = depthBound{}, false, false
+		doNotRunJSONFlag = false
 	})
 	return execute(context.Background(), autoupdate.Config{Suppress: true})
 }

@@ -22,25 +22,43 @@ Reading a tool means starting it, and a few programs answer --help by opening a
 window instead of printing. Those are named here so nobody has to find out by
 waiting twenty seconds for one.
 
-The list is written by hand. Add to it in the file named at the end of the
-output: one tool per line, a reason after the name, and ` + "`#`" + ` for a comment.`,
-	Example:       `  helpnav do-not-run      see which tools are refused, why, and the file to edit`,
+The list is written by hand. Add to it in the file named after the list: one
+tool per line, a reason after the name, and ` + "`#`" + ` for a comment.
+
+The list goes to stdout and the file's name to stderr, so a pipe carries only
+tools. --json prints both as one document, whose shape is in
+cmd/do-not-run.schema.json in helpnav's repository.`,
+	Example: `  helpnav do-not-run         see which tools are refused, why, and the file to edit
+  helpnav do-not-run --json | jq -r '.tools[].name'`,
 	Args:          cobra.NoArgs,
 	SilenceErrors: true,
 	SilenceUsage:  true,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		out := cmd.OutOrStdout()
-		for _, row := range doNotRunList() {
-			if _, err := fmt.Fprintln(out, row); err != nil {
+		tools := doNotRunList()
+		if doNotRunJSONFlag {
+			return printJSON(out, doNotRunDocument{
+				SchemaVersion: doNotRunDocumentVersion,
+				File:          doNotRunPath(),
+				Tools:         tools,
+			})
+		}
+		for _, tool := range tools {
+			if _, err := fmt.Fprintf(out, "%-18s %s\n", tool.Name, tool.Reason); err != nil {
 				return err
 			}
 		}
-		_, err := fmt.Fprintf(out, "\nadd to this list in %s\n", doNotRunPath())
+		_, err := fmt.Fprintf(cmd.ErrOrStderr(), "\nadd to this list in %s\n", doNotRunPath())
 		return err
 	},
 }
 
-func init() { rootCmd.AddCommand(doNotRunCmd) }
+var doNotRunJSONFlag bool
+
+func init() {
+	doNotRunCmd.Flags().BoolVar(&doNotRunJSONFlag, "json", false, "print the list and the file to edit as JSON to stdout")
+	rootCmd.AddCommand(doNotRunCmd)
+}
 
 // Reading a tool means starting it, and a few programs answer `--help` by
 // launching instead of printing. Measured across 176 installed CLIs: bitwarden
@@ -153,12 +171,27 @@ func refuseToRun(binary string) error {
 		binary, reason, doNotRunPath())
 }
 
-// doNotRunList is every listed tool with its reason, for `helpnav do-not-run`.
-func doNotRunList() []string {
+// doNotRunDocument is `helpnav do-not-run --json`: the list and the file that
+// adds to it. cmd/do-not-run.schema.json is its shape.
+type doNotRunDocument struct {
+	SchemaVersion int             `json:"schema_version"`
+	File          string          `json:"file"`
+	Tools         []doNotRunEntry `json:"tools"`
+}
+
+const doNotRunDocumentVersion = 1
+
+type doNotRunEntry struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// doNotRunList is every listed tool with its reason, sorted by name.
+func doNotRunList() []doNotRunEntry {
 	reasons := doNotRunReasons()
-	rows := make([]string, 0, len(reasons))
+	entries := make([]doNotRunEntry, 0, len(reasons))
 	for _, name := range slices.Sorted(maps.Keys(reasons)) {
-		rows = append(rows, fmt.Sprintf("%-18s %s", name, reasons[name]))
+		entries = append(entries, doNotRunEntry{Name: name, Reason: reasons[name]})
 	}
-	return rows
+	return entries
 }

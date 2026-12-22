@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -68,6 +69,20 @@ func TestTheFileAddsToTheBuiltinList(t *testing.T) {
 	if _, listed := doNotRun("claude-desktop"); !listed {
 		t.Error("the file replaced the built-in list instead of adding to it")
 	}
+}
+
+// helpnav do-not-run --json puts one document on stdout and nothing else, in
+// the shape its --help points a reader at.
+func TestDoNotRunJSONHoldsToItsSchema(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	var out bytes.Buffer
+	rootCmd.SetOut(&out)
+	t.Cleanup(func() { rootCmd.SetOut(nil) })
+
+	if err := runLine(t, "do-not-run", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	holdsToSchema(t, out.Bytes(), "do-not-run.schema.json")
 }
 
 // A machine with no config file, or an unreadable one, must still browse. The

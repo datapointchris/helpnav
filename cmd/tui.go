@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -201,12 +200,7 @@ func printTree(out io.Writer, binary string) error {
 	if err != nil {
 		return err
 	}
-	encoder := json.NewEncoder(out)
-	// Help text is full of <placeholders>, and the encoder would otherwise write
-	// each angle bracket as an HTML-safe unicode escape.
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	return encoder.Encode(newCommandTree(tool, time.Now().UTC()))
+	return printJSON(out, newCommandTree(tool, time.Now().UTC()))
 }
 
 // commandTree is `helpnav tui --json`: the tree the browser opens on.

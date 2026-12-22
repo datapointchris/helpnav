@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:helpnav:do-not-run:v1",
+  "title": "do-not-run",
+  "description": "`helpnav do-not-run --json`: the tools helpnav never starts, and the file that adds to them. A field added keeps schema_version, so a reader ignores a field it does not know.",
+  "type": "object",
+  "required": ["schema_version", "file", "tools"],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "The version of this document's shape. A field added keeps it, and a field reshaped or removed raises it."
+    },
+    "file": {
+      "type": "string",
+      "description": "The path of the file a person adds tools to, whether or not it exists yet. Empty where no home directory is known."
+    },
+    "tools": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/tool"},
+      "description": "Every listed tool, built in or from the file, sorted by name."
+    }
+  },
+  "$defs": {
+    "tool": {
+      "type": "object",
+      "required": ["name", "reason"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The tool as it is listed. A tool typed as a path matches on the last part of that path as well."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the tool is never started, or empty where the file gives no reason."
+        }
+      }
+    }
+  }
+}

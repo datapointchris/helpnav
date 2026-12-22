@@ -54,8 +54,7 @@ func TestTuiWithNoTerminalAndNeitherFlagRefuses(t *testing.T) {
 
 // What helpnav tui --depth 1 demo --json writes holds to the schema its --help
 // points a reader at, and says the read stopped at demo remote rather than
-// passing it off as a leaf. The schema leaves room for an added field, so the
-// test closes both objects: a field the code adds without the schema fails here.
+// passing it off as a leaf.
 func TestTuiJSONAtADepthBoundHoldsToItsSchemaAndSaysWhereItStopped(t *testing.T) {
 	demoOnPath(t)
 	var out bytes.Buffer
@@ -65,13 +64,7 @@ func TestTuiJSONAtADepthBoundHoldsToItsSchemaAndSaysWhereItStopped(t *testing.T)
 	if err := runLine(t, "tui", "--depth", "1", "demo", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(out.Bytes()))
-	if err != nil {
-		t.Fatalf("%v in %s", err, out.String())
-	}
-	if err := closedSchema(t).Validate(instance); err != nil {
-		t.Error(err)
-	}
+	holdsToSchema(t, out.Bytes(), "tui-command-tree.schema.json")
 	var tree commandTree
 	if err := json.Unmarshal(out.Bytes(), &tree); err != nil {
 		t.Fatal(err)
@@ -94,9 +87,16 @@ func child(command *commandShown, name string) *commandShown {
 	return nil
 }
 
-func closedSchema(t *testing.T) *jsonschema.Schema {
+// holdsToSchema fails where a command printed anything but one document of the
+// schema's shape. Each schema leaves room for an added field, so this closes
+// every object in it: a field the code adds without the schema fails here.
+func holdsToSchema(t *testing.T, printed []byte, schemaFile string) {
 	t.Helper()
-	document, err := os.ReadFile("tui-command-tree.schema.json")
+	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(printed))
+	if err != nil {
+		t.Fatalf("%v in %s", err, printed)
+	}
+	document, err := os.ReadFile(schemaFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,16 +107,20 @@ func closedSchema(t *testing.T) *jsonschema.Schema {
 	root, _ := decoded.(map[string]any)
 	root["additionalProperties"] = false
 	defs, _ := root["$defs"].(map[string]any)
-	command, _ := defs["command"].(map[string]any)
-	command["additionalProperties"] = false
+	for _, def := range defs {
+		object, _ := def.(map[string]any)
+		object["additionalProperties"] = false
+	}
 
 	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("tui-command-tree.schema.json", decoded); err != nil {
+	if err := compiler.AddResource(schemaFile, decoded); err != nil {
 		t.Fatal(err)
 	}
-	schema, err := compiler.Compile("tui-command-tree.schema.json")
+	schema, err := compiler.Compile(schemaFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return schema
+	if err := schema.Validate(instance); err != nil {
+		t.Error(err)
+	}
 }
