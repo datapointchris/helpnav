@@ -13,8 +13,8 @@ import (
 
 // The tool being read is started only by clisurface, which holds the rule on
 // what it may be asked. A process started from helpnav's own code would be a
-// path around that rule, so no file here names anything in os/exec but
-// LookPath, which finds a binary on PATH without starting it.
+// path around that rule, so no file here but a test names anything in os/exec
+// other than LookPath, which finds a binary on PATH without starting it.
 var execAllowed = map[string]bool{"LookPath": true}
 
 // nav and helpbody hold where you are in the tree and in one help screen. They

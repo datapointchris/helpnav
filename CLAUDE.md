@@ -13,7 +13,7 @@ reads comes from `clisurface`; this repo is the interaction model over it.
   running a subcommand to see what it does, no writing into the tool's config to
   learn its shape. A noun that performs a read when invoked with no verb would
   perform it. `boundary_test.go` fails on any `os/exec` use but `LookPath`, and
-  on `os.StartProcess`, anywhere outside clisurface.
+  on `os.StartProcess`, in any Go file here that is not a test.
 
 - **`nav` and `helpbody` render nothing; the view holds no tree or fold logic.**
   The cursor over the command tree, and the window over one help screen with its
