@@ -82,11 +82,12 @@ holds only the command. ? lists every key.
 --once prints the screen the browser opens on, at COLUMNS by LINES, else at the
 terminal's size, else at 120 by 40. It reads only the commands that screen shows,
 so it takes no --depth. --json prints the command tree the browser opens on,
-each command with its help, so a program reads what a person reads. Its help is
-plain text wrapped wide rather than at the screen's width. A command's
-children_complete is false where the read stopped above its children.
-cmd/tui-command-tree.schema.json in helpnav's repository holds the shape --json
-prints. With no terminal and neither flag, helpnav tui refuses.`,
+each command with its help, so a program reads what a person reads. That help is
+what the tool printed when asked for no color, wrapped wide rather than at the
+screen's width. A tool that prints color anyway leaves its escape sequences in
+it. A command's children_complete is false where the read stopped above its
+children. cmd/tui-command-tree.schema.json in helpnav's repository holds the
+shape --json prints. With no terminal and neither flag, helpnav tui refuses.`,
 	Example: `  helpnav tui docker            a large tree, read whole before you walk it
   helpnav tui aws               too large up front, so read a level at a time
   helpnav tui uv                a Rust tool, read the same as any other

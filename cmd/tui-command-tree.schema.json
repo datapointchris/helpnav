@@ -64,7 +64,7 @@
         },
         "help": {
           "type": "string",
-          "description": "Everything the command printed for --help, without color. Empty for a command that was not read."
+          "description": "Everything the command printed for --help when asked for no color. A tool that prints color anyway leaves its escape sequences in it. Empty for a command that was not read."
         },
         "unread": {
           "type": "boolean",
