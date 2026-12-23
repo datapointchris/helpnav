@@ -15,11 +15,15 @@ import (
 var zshWidgets string
 
 // widgetBlocks maps each shell helpnav has a widget for to the block it
-// prints. ValidArgs, the refusal that names the alternatives, and the block
-// printed all read it, so supporting a shell is one entry here.
+// prints. ValidArgs, the help, the refusal that names the alternatives, and the
+// block printed all read it, so supporting a shell is one entry here.
 var widgetBlocks = map[string]string{"zsh": zshWidgets}
 
 var widgetShells = slices.Sorted(maps.Keys(widgetBlocks))
+
+// withoutWidget is what to do in a shell with no block. It shows no syntax for
+// capturing the output, because that differs from one shell to the next.
+const withoutWidget = "In any other shell, `helpnav tui TOOL` prints\nthe command you stop on to stdout, for the shell to capture."
 
 var shellCmd = goclikit.AsNamespace(&cobra.Command{
 	Use:     "shell",
@@ -39,6 +43,8 @@ opens the browser on it, and replaces the line with whatever you stopped on.
 The flow is: type ` + "`docker`" + `, press the key, walk the tree, and land on
 ` + "`docker container ls`" + ` ready to run or edit.
 
+helpnav has a block for ` + strings.Join(widgetShells, ", ") + `. ` + withoutWidget + `
+
 Nothing is bound for you. Load the block where your shell is configured and
 choose the key yourself, because only you know what the rest of your keymap
 already uses.`,
@@ -50,8 +56,8 @@ already uses.`,
 		block, ok := widgetBlocks[args[0]]
 		if !ok {
 			return goclikit.UsageError(fmt.Errorf(
-				"no widget block for %q; helpnav has one for %s",
-				args[0], strings.Join(widgetShells, ", ")))
+				"no widget block for %q; helpnav has one for %s\n%s",
+				args[0], strings.Join(widgetShells, ", "), withoutWidget))
 		}
 		_, err := fmt.Fprint(cmd.OutOrStdout(), block)
 		return err
