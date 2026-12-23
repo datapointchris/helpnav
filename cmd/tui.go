@@ -57,6 +57,10 @@ func (d *depthBound) Type() string { return "int" }
 // keyboard nobody holds.
 var errNoTerminal = errors.New("helpnav tui needs a terminal; --once prints one frame and --json the command tree")
 
+// errDepthWithOnce refuses a depth that the one frame has no use for, because
+// the frame shows only the tool's first level.
+var errDepthWithOnce = errors.New("--once draws only the first level of commands, so it takes no --depth; --json reads to a --depth")
+
 // The frame --once draws where COLUMNS and LINES are unset and stdout is no
 // terminal.
 const (
@@ -76,7 +80,8 @@ printing nothing. The screen draws on stderr, so ` + "`$(helpnav tui docker)`" +
 holds only the command. ? lists every key.
 
 --once prints the screen the browser opens on, at COLUMNS by LINES, else at the
-terminal's size, else at 120 by 40. --json prints the command tree it opens on,
+terminal's size, else at 120 by 40. It reads only the commands that screen shows,
+so it takes no --depth. --json prints the command tree the browser opens on,
 each command with its help, so a program reads what a person reads. Its help is
 plain text wrapped wide rather than at the screen's width. A command's
 children_complete is false where the read stopped above its children.
@@ -92,6 +97,9 @@ prints. With no terminal and neither flag, helpnav tui refuses.`,
 	SilenceErrors: true,
 	SilenceUsage:  true,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if onceFlag && cmd.Flags().Changed("depth") {
+			return goclikit.UsageError(errDepthWithOnce)
+		}
 		return runTUI(cmd.OutOrStdout(), args[0])
 	},
 }
@@ -183,7 +191,7 @@ func noProgramAt(binary string) error {
 // diff rather than a terminal.
 func printFrame(out io.Writer, binary string) error {
 	width, height := printedframe.Size(onceFallbackWidth, onceFallbackHeight)
-	frame, err := tui.Once(binary, depthFlag.words, width, height)
+	frame, err := tui.Once(binary, width, height)
 	if err != nil {
 		return err
 	}

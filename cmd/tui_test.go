@@ -52,6 +52,17 @@ func TestTuiWithNoTerminalAndNeitherFlagRefuses(t *testing.T) {
 	}
 }
 
+// helpnav tui demo --once --depth 2 exits 2, because the one frame reads no
+// deeper than the level it shows.
+func TestTuiOnceRefusesADepth(t *testing.T) {
+	demoOnPath(t)
+
+	err := runLine(t, "tui", "demo", "--once", "--depth", "2")
+	if !errors.Is(err, goclikit.ErrUsage) || !errors.Is(err, errDepthWithOnce) {
+		t.Errorf("answered %v, want the depth usage error", err)
+	}
+}
+
 // What helpnav tui --depth 1 demo --json writes holds to the schema its --help
 // points a reader at, and says the read stopped at demo remote rather than
 // passing it off as a leaf.

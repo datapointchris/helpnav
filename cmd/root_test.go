@@ -22,6 +22,7 @@ func runLine(t *testing.T, args ...string) error {
 	t.Cleanup(func() {
 		os.Args = original
 		depthFlag, onceFlag, jsonFlag = depthBound{}, false, false
+		tuiCmd.Flags().Lookup("depth").Changed = false
 		doNotRunJSONFlag = false
 	})
 	return execute(context.Background(), autoupdate.Config{Suppress: true})

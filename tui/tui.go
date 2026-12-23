@@ -477,9 +477,11 @@ func Run(binary string, depth int, keys, screen *os.File) ([]string, error) {
 }
 
 // Once reads binary and draws the screen the browser opens on, at width by
-// height, through the same messages the runtime would send it.
-func Once(binary string, depth, width, height int) (string, error) {
-	var model tea.Model = New(binary, depth)
+// height, through the same messages the runtime would send it. That screen shows
+// the tool's own commands and the help of the first, so nothing below them is
+// read.
+func Once(binary string, width, height int) (string, error) {
+	var model tea.Model = New(binary, 1)
 	model, read := model.Update(tea.WindowSizeMsg{Width: width, Height: height})
 	if read != nil {
 		model, _ = model.Update(read())

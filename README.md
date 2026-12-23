@@ -109,7 +109,9 @@ helpnav tui uv --json | jq '.root.children[].argv | join(" ")'
 
 `--once` draws the screen the browser opens on at `COLUMNS` by `LINES`, then
 exits. Where those are unset it takes the terminal's size, and a file or a pipe
-gets 120 by 40. A frame written to a file or a pipe carries no color.
+gets 120 by 40. A frame written to a file or a pipe carries no color. Only the
+tool's first level is read, because the screen shows nothing below it, so
+`--depth` beside `--once` exits 2.
 
 `--json` prints the command tree the browser opens on. Each command carries its
 name, its path, the argv `enter` would print, and the help it printed.
