@@ -101,7 +101,7 @@ shape --json prints. With no terminal and neither flag, helpnav tui refuses.`,
 		if onceFlag && cmd.Flags().Changed("depth") {
 			return goclikit.UsageError(errDepthWithOnce)
 		}
-		return runTUI(cmd.OutOrStdout(), args[0])
+		return runTUI(cmd.OutOrStdout(), cmd.ErrOrStderr(), args[0])
 	},
 }
 
@@ -128,13 +128,21 @@ func oneTool(cmd *cobra.Command, args []string) error {
 // runTUI opens the reader on one tool and prints whatever command it was
 // left on. Walking away prints nothing, so a caller substituting the output
 // gets an empty string rather than a command nobody chose.
-func runTUI(out io.Writer, binary string) error {
+func runTUI(out, warnings io.Writer, binary string) error {
 	if onceFlag && jsonFlag {
 		return goclikit.UsageError(errors.New("--once prints a frame and --json the command tree, so give one of them"))
 	}
 	// --once and --json read the tool too, and reading means starting it.
-	if _, listed := doNotRun(binary); listed {
-		return refuseToRun(binary)
+	reason, listed, notRead := doNotRun(binary)
+	if notRead != nil {
+		// A warning rather than a refusal, because one bad config file would
+		// otherwise stop every tool from being browsed.
+		if _, err := fmt.Fprintln(warnings, notRead); err != nil {
+			return err
+		}
+	}
+	if listed {
+		return refuseToRun(binary, reason)
 	}
 	// LookPath runs before the browser opens, so a mistyped name is answered on
 	// the line it was typed on rather than after a screen that flashes and

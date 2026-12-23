@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -27,7 +29,8 @@ tool per line, a reason after the name, and ` + "`#`" + ` for a comment.
 
 The list goes to stdout and the file's name to stderr, so a pipe carries only
 tools. --json prints both as one document, whose shape is in
-cmd/do-not-run.schema.json in helpnav's repository.`,
+cmd/do-not-run.schema.json in helpnav's repository. When the file is there and
+cannot be read whole, the rest of the list is printed and the exit status is 1.`,
 	Example: `  helpnav do-not-run         see which tools are refused, why, and the file to edit
   helpnav do-not-run --json | jq -r '.tools[].name'`,
 	Args:          cobra.NoArgs,
@@ -35,21 +38,27 @@ cmd/do-not-run.schema.json in helpnav's repository.`,
 	SilenceUsage:  true,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		out := cmd.OutOrStdout()
-		tools := doNotRunList()
+		// A list that may be short is still printed, then fails the command.
+		tools, notRead := doNotRunList()
 		if doNotRunJSONFlag {
-			return printJSON(out, doNotRunDocument{
+			if err := printJSON(out, doNotRunDocument{
 				SchemaVersion: doNotRunDocumentVersion,
 				File:          doNotRunPath(),
 				Tools:         tools,
-			})
+			}); err != nil {
+				return err
+			}
+			return notRead
 		}
 		for _, tool := range tools {
 			if _, err := fmt.Fprintf(out, "%-18s %s\n", tool.Name, tool.Reason); err != nil {
 				return err
 			}
 		}
-		_, err := fmt.Fprintf(cmd.ErrOrStderr(), "\nadd to this list in %s\n", doNotRunPath())
-		return err
+		if _, err := fmt.Fprintf(cmd.ErrOrStderr(), "\nadd to this list in %s\n", doNotRunPath()); err != nil {
+			return err
+		}
+		return notRead
 	},
 }
 
@@ -103,36 +112,43 @@ func doNotRunPath() string {
 // A path starts the same program that its last word names, so a tool typed as
 // /usr/bin/bitwarden is refused as bitwarden is. The whole path is looked up
 // first, because the file may list one.
-func doNotRun(binary string) (string, bool) {
-	reasons := doNotRunReasons()
-	if reason, listed := reasons[binary]; listed {
-		return reason, true
+//
+// The error is doNotRunReasons' own, so with one, a tool that is not listed may
+// still be named in the part of the file that was not read.
+func doNotRun(binary string) (reason string, listed bool, err error) {
+	reasons, err := doNotRunReasons()
+	if reason, listed = reasons[binary]; listed {
+		return reason, true, err
 	}
-	reason, listed := reasons[filepath.Base(binary)]
-	return reason, listed
+	reason, listed = reasons[filepath.Base(binary)]
+	return reason, listed, err
 }
 
 // doNotRunReasons is every listed tool and why it is listed: the built-in list,
 // then the person's file, whose reason wins where both name a tool.
 //
-// A missing or unreadable file is not an error. The built-in list still stands,
-// and refusing to browse anything because a config file is absent would be a
-// worse failure than the one this prevents.
-func doNotRunReasons() map[string]string {
+// A missing file is not an error, because most people never write one. Any other
+// failure to read it is returned beside the built-in list and the lines that
+// were read. The caller says so and decides whether to go on.
+func doNotRunReasons() (map[string]string, error) {
 	reasons := maps.Clone(builtinDoNotRun)
-	maps.Copy(reasons, readDoNotRunFile())
-	return reasons
+	listed, err := readDoNotRunFile()
+	maps.Copy(reasons, listed)
+	return reasons, err
 }
 
-func readDoNotRunFile() map[string]string {
+func readDoNotRunFile() (map[string]string, error) {
 	listed := map[string]string{}
 	path := doNotRunPath()
 	if path == "" {
-		return listed
+		return listed, nil
 	}
 	file, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return listed, nil
+	}
 	if err != nil {
-		return listed
+		return listed, notReadWhole(path, err)
 	}
 	defer func() { _ = file.Close() }()
 
@@ -143,7 +159,19 @@ func readDoNotRunFile() map[string]string {
 			listed[name] = reason
 		}
 	}
-	return listed
+	if err := scanner.Err(); err != nil {
+		return listed, notReadWhole(path, err)
+	}
+	return listed, nil
+}
+
+// notReadWhole says what a failed read of the file at path costs. The path in
+// an error from os is dropped, because the sentence already names it.
+func notReadWhole(path string, err error) error {
+	if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
+		err = pathErr.Err
+	}
+	return fmt.Errorf("helpnav: could not read all of %s, so a tool listed there may not be refused: %w", path, err)
 }
 
 // parseDoNotRunLine splits one line into the tool and the reason beside it.
@@ -162,8 +190,7 @@ func parseDoNotRunLine(line string) (name, reason string) {
 
 // refuseToRun is the error a listed tool produces, naming the file so the
 // person who disagrees knows where to say so.
-func refuseToRun(binary string) error {
-	reason, _ := doNotRun(binary)
+func refuseToRun(binary, reason string) error {
 	if reason == "" {
 		reason = "listed as a tool that must not be run"
 	}
@@ -186,12 +213,13 @@ type doNotRunEntry struct {
 	Reason string `json:"reason"`
 }
 
-// doNotRunList is every listed tool with its reason, sorted by name.
-func doNotRunList() []doNotRunEntry {
-	reasons := doNotRunReasons()
+// doNotRunList is every listed tool with its reason, sorted by name. The error
+// is doNotRunReasons' own, and says that the list may be short.
+func doNotRunList() ([]doNotRunEntry, error) {
+	reasons, err := doNotRunReasons()
 	entries := make([]doNotRunEntry, 0, len(reasons))
 	for _, name := range slices.Sorted(maps.Keys(reasons)) {
 		entries = append(entries, doNotRunEntry{Name: name, Reason: reasons[name]})
 	}
-	return entries
+	return entries, err
 }

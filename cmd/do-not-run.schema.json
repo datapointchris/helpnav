@@ -18,7 +18,7 @@
     "tools": {
       "type": "array",
       "items": {"$ref": "#/$defs/tool"},
-      "description": "Every listed tool, built in or from the file, sorted by name."
+      "description": "Every listed tool, built in or from the file, sorted by name. When the file is there but could not be read whole, only the entries that were read, and the command exits 1."
     }
   },
   "$defs": {

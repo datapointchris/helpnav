@@ -1,9 +1,14 @@
 package cmd
 
 import (
+	"bufio"
 	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -38,13 +43,13 @@ func TestTheListLivesUnderXDGConfigWithAnExtension(t *testing.T) {
 func TestTheBuiltinListStandsWithoutAConfigFile(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
-	if _, listed := doNotRun("claude-desktop"); !listed {
-		t.Error("claude-desktop was not listed")
+	if _, listed, err := doNotRun("claude-desktop"); !listed || err != nil {
+		t.Errorf("claude-desktop -> (%v, %v), want it listed and no error", listed, err)
 	}
-	if _, listed := doNotRun("/opt/claude/claude-desktop"); !listed {
+	if _, listed, _ := doNotRun("/opt/claude/claude-desktop"); !listed {
 		t.Error("claude-desktop typed as a path was not listed")
 	}
-	if _, listed := doNotRun("docker"); listed {
+	if _, listed, _ := doNotRun("docker"); listed {
 		t.Error("docker was listed; an ordinary CLI must stay readable")
 	}
 }
@@ -60,13 +65,13 @@ func TestTheFileAddsToTheBuiltinList(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if reason, listed := doNotRun("obsidian"); !listed || reason != "an Electron note app" {
+	if reason, listed, _ := doNotRun("obsidian"); !listed || reason != "an Electron note app" {
 		t.Errorf("obsidian -> (%q, %v), want the file's reason", reason, listed)
 	}
-	if _, listed := doNotRun("figma"); !listed {
+	if _, listed, _ := doNotRun("figma"); !listed {
 		t.Error("a name with no reason was not listed")
 	}
-	if _, listed := doNotRun("claude-desktop"); !listed {
+	if _, listed, _ := doNotRun("claude-desktop"); !listed {
 		t.Error("the file replaced the built-in list instead of adding to it")
 	}
 }
@@ -85,15 +90,34 @@ func TestDoNotRunJSONHoldsToItsSchema(t *testing.T) {
 	holdsToSchema(t, out.Bytes(), "do-not-run.schema.json")
 }
 
-// A machine with no config file, or an unreadable one, must still browse. The
-// failure this guards against is worse than the one it prevents.
-func TestAnUnreadableFileIsNotAnError(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(t.TempDir(), "does-not-exist"))
-
-	if _, listed := doNotRun("docker"); listed {
-		t.Error("docker was refused because the config file was missing")
+// A file cut short by a line too long to scan fails do-not-run, which still
+// prints the entries before that line, and leaves another tool browsable.
+func TestAFileNotReadWholeFailsTheListAndNotTheBrowser(t *testing.T) {
+	demoOnPath(t)
+	dir := filepath.Dir(doNotRunPath())
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	if len(doNotRunList()) != len(builtinDoNotRun) {
-		t.Error("the built-in list did not survive a missing file")
+	body := "obsidian   an Electron note app\n" + strings.Repeat("x", bufio.MaxScanTokenSize) + "\nfigma\n"
+	if err := os.WriteFile(doNotRunPath(), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	rootCmd.SetOut(&out)
+	rootCmd.SetErr(io.Discard)
+	t.Cleanup(func() { rootCmd.SetOut(nil); rootCmd.SetErr(nil) })
+
+	if err := runLine(t, "do-not-run", "--json"); !errors.Is(err, bufio.ErrTooLong) {
+		t.Errorf("do-not-run answered %v, want the read's own error", err)
+	}
+	var printed doNotRunDocument
+	if err := json.Unmarshal(out.Bytes(), &printed); err != nil {
+		t.Fatal(err)
+	}
+	if len(printed.Tools) != len(builtinDoNotRun)+1 {
+		t.Errorf("printed %v, want the built-in list and obsidian", printed.Tools)
+	}
+	if err := runLine(t, "tui", "demo", "--json"); err != nil {
+		t.Errorf("tui answered %v, want demo read", err)
 	}
 }

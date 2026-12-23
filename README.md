@@ -173,7 +173,10 @@ Those tools are on the list. Add to it in
 reason after the name. `#` starts a comment. The reason is printed when the tool
 is refused.
 
-A missing or unreadable file is not an error. The built-in entries still stand.
+A missing file is not an error, and the built-in entries still stand. When the
+file is there but cannot be read whole, helpnav says so on stderr and keeps the
+entries it has. `helpnav tui` then carries on, so a tool named in the unread part
+may be started. `helpnav do-not-run` prints the entries it has and exits 1.
 
 The list is written by hand. You know a desktop app is not a CLI before it costs
 you twenty seconds finding out. A threshold would have to start the tool once to
