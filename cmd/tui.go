@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -175,23 +176,28 @@ func runTUI(out, warnings io.Writer, binary string) error {
 	return err
 }
 
-// noProgramAt says what stands where LookPath found no program. LookPath
-// searches PATH only for a bare name. A name with a slash is a path the caller
-// typed, so the error describes the file at that path rather than PATH.
+// noProgramAt says what stands where LookPath found no program, and names the
+// command that checks it. LookPath searches PATH only for a bare name. A name
+// with a slash is a path the caller typed, so the error describes the file at
+// that path rather than PATH. A bare name that resolves to nothing may be a
+// typo, a tool not installed, or one installed off PATH, and helpnav cannot
+// tell which, so that message names a check rather than a cause.
 func noProgramAt(binary string) error {
 	if !strings.Contains(binary, "/") {
-		return fmt.Errorf("helpnav: %q is not a command on PATH, so there is no help to read", binary)
+		return fmt.Errorf("helpnav: %q is not a command on PATH, so there is no help to read. "+
+			"Run \"command -v %s\" to see what your shell runs by that name, or pass the program's full path to helpnav tui",
+			binary, binary)
 	}
 	info, err := os.Stat(binary)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf("helpnav: %q does not exist", binary)
+		return fmt.Errorf("helpnav: %q does not exist. Run \"ls -l %s\" to see what is there", binary, filepath.Dir(binary))
 	case err != nil:
-		return fmt.Errorf("helpnav: %w", err)
+		return fmt.Errorf("helpnav: %w. Run \"ls -l %s\" to check it", err, binary)
 	case info.IsDir():
-		return fmt.Errorf("helpnav: %q is a directory, not a program", binary)
+		return fmt.Errorf("helpnav: %q is a directory, not a program. Run \"ls -l %s\" to find the program inside it", binary, binary)
 	default:
-		return fmt.Errorf("helpnav: %q is not executable", binary)
+		return fmt.Errorf("helpnav: %q is not executable. Run \"chmod +x %s\" if it is a program", binary, binary)
 	}
 }
 
