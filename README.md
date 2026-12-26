@@ -34,7 +34,7 @@ to turn it off.
 
 ```bash
 go install github.com/datapointchris/helpnav@latest  # or unpack a release archive onto PATH
-helpnav version                      # a release number; a copy built in a checkout says dev
+helpnav version                      # a release number; a build from an untagged or modified checkout says dev
 helpnav do-not-run                   # the tools it never starts, then the file that extends the list
 eval "$(helpnav shell widgets zsh)"  # put this in .zshrc; it defines helpnav-widget and hn
 bindkey '^X^H' helpnav-widget        # any key you have free; helpnav binds none itself
