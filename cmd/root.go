@@ -72,7 +72,27 @@ func run() int {
 func execute(ctx context.Context, config autoupdate.Config) error {
 	cobrahelp.Install(rootCmd)
 	refuseUnknownHelpTopics(rootCmd)
+	refuseUnknownShells(rootCmd)
 	return goclikit.Execute(ctx, rootCmd, config)
+}
+
+// refuseUnknownShells makes `helpnav completion WORD` refuse a word that names
+// no shell, with the near shells and exit 2.
+//
+// Cobra's own completion command has no run function, so cobra answers any word
+// under it with the command's help and a nil error, and a script reads a typing
+// mistake as success. Marked as a namespace it gets goclikit's refusal. Its
+// NoArgs validator is dropped, because it would refuse the word first, with no
+// near shells offered. Bare `helpnav completion` still prints its help.
+func refuseUnknownShells(root *cobra.Command) {
+	root.InitDefaultCompletionCmd()
+	for _, completion := range root.Commands() {
+		if completion.Name() != "completion" {
+			continue
+		}
+		completion.Args = nil
+		goclikit.AsNamespace(completion)
+	}
 }
 
 // refuseUnknownHelpTopics makes `helpnav help WORD` refuse a word that names no

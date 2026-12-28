@@ -41,6 +41,7 @@ func TestAMistypedWordIsRefusedByName(t *testing.T) {
 		{[]string{"shell", "bogus"}, "bogus"},
 		{[]string{"help", "nosuch"}, "nosuch"},
 		{[]string{"help", "shell", "bogus"}, "bogus"},
+		{[]string{"completion", "nosh"}, "nosh"},
 	} {
 		err := runLine(t, c.args...)
 		if !errors.Is(err, goclikit.ErrUsage) {
