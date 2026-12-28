@@ -188,14 +188,15 @@ func parseDoNotRunLine(line string) (name, reason string) {
 	return name, strings.TrimSpace(reason)
 }
 
-// refuseToRun is the error a listed tool produces, naming the file so the
-// person who disagrees knows where to say so.
+// refuseToRun is the error a listed tool produces. It names `helpnav
+// do-not-run`, which lists every refused tool and the file that changes the
+// list, so the person who disagrees knows where to say so.
 func refuseToRun(binary, reason string) error {
 	if reason == "" {
 		reason = "listed as a tool that must not be run"
 	}
-	return fmt.Errorf("helpnav: refusing to read %q: %s\nreading it means running it; edit %s to change that",
-		binary, reason, doNotRunPath())
+	return fmt.Errorf("helpnav: refusing to read %q: %s\nreading it means running it; `helpnav do-not-run` lists the refused tools and the file that changes them",
+		binary, reason)
 }
 
 // doNotRunDocument is `helpnav do-not-run --json`: the list and the file that
