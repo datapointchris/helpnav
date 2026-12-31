@@ -63,9 +63,9 @@ func TestTuiOnceRefusesADepth(t *testing.T) {
 	}
 }
 
-// What helpnav tui --depth 1 demo --json writes holds to the schema its --help
-// points a reader at, and says the read stopped at demo remote rather than
-// passing it off as a leaf.
+// What helpnav tui --depth 1 demo --json writes holds to the schema that
+// helpnav tui --json-schema prints, and says the read stopped at demo remote
+// rather than passing it off as a leaf.
 func TestTuiJSONAtADepthBoundHoldsToItsSchemaAndSaysWhereItStopped(t *testing.T) {
 	demoOnPath(t)
 	var out bytes.Buffer
@@ -75,7 +75,7 @@ func TestTuiJSONAtADepthBoundHoldsToItsSchemaAndSaysWhereItStopped(t *testing.T)
 	if err := runLine(t, "tui", "--depth", "1", "demo", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	holdsToSchema(t, out.Bytes(), "tui-command-tree.schema.json")
+	holdsToSchema(t, out.Bytes(), "tui", "--json-schema")
 	var tree commandTree
 	if err := json.Unmarshal(out.Bytes(), &tree); err != nil {
 		t.Fatal(err)
@@ -99,19 +99,22 @@ func child(command *commandShown, name string) *commandShown {
 }
 
 // holdsToSchema fails where a command printed anything but one document of the
-// schema's shape. Each schema leaves room for an added field, so this closes
-// every object in it: a field the code adds without the schema fails here.
-func holdsToSchema(t *testing.T, printed []byte, schemaFile string) {
+// shape that schemaLine prints. Each schema leaves room for an added field, so
+// this closes every object in it: a field the code adds without the schema
+// fails here.
+func holdsToSchema(t *testing.T, printed []byte, schemaLine ...string) {
 	t.Helper()
 	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(printed))
 	if err != nil {
 		t.Fatalf("%v in %s", err, printed)
 	}
-	document, err := os.ReadFile(schemaFile)
-	if err != nil {
+	var document bytes.Buffer
+	rootCmd.SetOut(&document)
+	t.Cleanup(func() { rootCmd.SetOut(nil) })
+	if err := runLine(t, schemaLine...); err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := jsonschema.UnmarshalJSON(bytes.NewReader(document))
+	decoded, err := jsonschema.UnmarshalJSON(&document)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,10 +127,10 @@ func holdsToSchema(t *testing.T, printed []byte, schemaFile string) {
 	}
 
 	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource(schemaFile, decoded); err != nil {
+	if err := compiler.AddResource("printed.schema.json", decoded); err != nil {
 		t.Fatal(err)
 	}
-	schema, err := compiler.Compile(schemaFile)
+	schema, err := compiler.Compile("printed.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}

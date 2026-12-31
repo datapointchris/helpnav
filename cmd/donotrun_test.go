@@ -77,7 +77,7 @@ func TestTheFileAddsToTheBuiltinList(t *testing.T) {
 }
 
 // helpnav do-not-run --json puts one document on stdout and nothing else, in
-// the shape its --help points a reader at.
+// the shape that helpnav do-not-run --json-schema prints.
 func TestDoNotRunJSONHoldsToItsSchema(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	var out bytes.Buffer
@@ -87,7 +87,7 @@ func TestDoNotRunJSONHoldsToItsSchema(t *testing.T) {
 	if err := runLine(t, "do-not-run", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	holdsToSchema(t, out.Bytes(), "do-not-run.schema.json")
+	holdsToSchema(t, out.Bytes(), "do-not-run", "--json-schema")
 }
 
 // A file cut short by a line too long to scan fails do-not-run, which still

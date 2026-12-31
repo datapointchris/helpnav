@@ -14,18 +14,23 @@ import (
 // runLine drives the command line through execute, the path main takes, with
 // the update check suppressed. goclikit resolves the command from os.Args, so
 // the line goes there rather than through SetArgs. Cobra keeps a flag's value
-// from one run to the next, so each is put back after the run.
+// from one run to the next, so each is put back before and after the run.
 func runLine(t *testing.T, args ...string) error {
 	t.Helper()
 	original := os.Args
 	os.Args = append([]string{"helpnav"}, args...)
 	t.Cleanup(func() {
 		os.Args = original
-		depthFlag, onceFlag, jsonFlag = depthBound{}, false, false
-		tuiCmd.Flags().Lookup("depth").Changed = false
-		doNotRunJSONFlag = false
+		resetFlags()
 	})
+	resetFlags()
 	return execute(context.Background(), autoupdate.Config{Suppress: true})
+}
+
+func resetFlags() {
+	depthFlag, onceFlag, jsonFlag, jsonSchemaFlag = depthBound{}, false, false, false
+	tuiCmd.Flags().Lookup("depth").Changed = false
+	doNotRunJSONFlag, doNotRunJSONSchemaFlag = false, false
 }
 
 // Each line names a word helpnav cannot act on, and is answered with that word

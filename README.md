@@ -117,8 +117,7 @@ tool's first level is read, because the screen shows nothing below it, so
 name, its path, the argv `enter` would print, and the help it printed.
 `children_complete` is false where the read stopped above a command's children,
 as it does at `--depth`, so an empty list there is not a leaf.
-[`cmd/tui-command-tree.schema.json`](cmd/tui-command-tree.schema.json) holds the
-shape. The help in it is what the tool printed when asked for no color, wrapped
+`helpnav tui --json-schema` prints the JSON Schema of that document. The help in it is what the tool printed when asked for no color, wrapped
 wide rather than at the screen's width. A tool that prints color anyway leaves
 its escape sequences in it.
 
@@ -154,7 +153,7 @@ helpnav do-not-run --json | jq -r '.tools[].name'  # the same list for a program
 
 The list goes to stdout and the file's name to stderr, so a pipe carries only
 tools. `--json` prints both as one document.
-[`cmd/do-not-run.schema.json`](cmd/do-not-run.schema.json) holds its shape.
+`helpnav do-not-run --json-schema` prints that document's JSON Schema.
 
 helpnav asks a tool for `--help` at each level. Where the framework has a
 completion callback, it asks that too. A few tools print help no reader can

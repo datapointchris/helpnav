@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -24,10 +25,21 @@ import (
 )
 
 var (
-	depthFlag depthBound
-	onceFlag  bool
-	jsonFlag  bool
+	depthFlag      depthBound
+	onceFlag       bool
+	jsonFlag       bool
+	jsonSchemaFlag bool
 )
+
+// commandTreeSchema is the shape --json prints, which --json-schema prints in
+// turn, so an installed binary answers for its own output.
+//
+//go:embed tui-command-tree.schema.json
+var commandTreeSchema []byte
+
+// errSchemaAlone refuses a tool or another flag beside --json-schema, because
+// the schema is the same whatever tool --json would read.
+var errSchemaAlone = errors.New("--json-schema prints the shape --json follows, so it takes no tool, --once, --json or --depth")
 
 // depthBound is --depth, a number of words the parser refuses below zero.
 // pflag's own int accepts a negative, and the reader treats every value under
@@ -87,18 +99,26 @@ each command with its help, so a program reads what a person reads. That help is
 what the tool printed when asked for no color, wrapped wide rather than at the
 screen's width. A tool that prints color anyway leaves its escape sequences in
 it. A command's children_complete is false where the read stopped above its
-children. cmd/tui-command-tree.schema.json in helpnav's repository holds the
-shape --json prints. With no terminal and neither flag, helpnav tui refuses.`,
+children. helpnav tui --json-schema prints the JSON Schema of what --json
+prints. With no terminal and none of those flags, helpnav tui refuses.`,
 	Example: `  helpnav tui docker            a large tree, read whole before you walk it
   helpnav tui aws               too large up front, so read a level at a time
   helpnav tui uv                a Rust tool, read the same as any other
   CMD=$(helpnav tui docker)     the screen on stderr, the command on stdout
   COLUMNS=160 LINES=50 helpnav tui uv --once > frame.txt
-  helpnav tui uv --json | jq '.root.children[].argv | join(" ")'`,
+  helpnav tui uv --json | jq '.root.children[].argv | join(" ")'
+  helpnav tui --json-schema     the shape --json follows`,
 	Args:          oneTool,
 	SilenceErrors: true,
 	SilenceUsage:  true,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if jsonSchemaFlag {
+			if len(args) > 0 || onceFlag || jsonFlag || cmd.Flags().Changed("depth") {
+				return goclikit.UsageError(errSchemaAlone)
+			}
+			_, err := cmd.OutOrStdout().Write(commandTreeSchema)
+			return err
+		}
 		if onceFlag && cmd.Flags().Changed("depth") {
 			return goclikit.UsageError(errDepthWithOnce)
 		}
@@ -111,6 +131,7 @@ func init() {
 		fmt.Sprintf("words past the tool's name to read (0 keeps the built-in bound of %d)", clisurface.DefaultMaxDepth))
 	tuiCmd.Flags().BoolVar(&onceFlag, "once", false, "print the screen the browser opens on at COLUMNS by LINES, then exit")
 	tuiCmd.Flags().BoolVar(&jsonFlag, "json", false, "print the command tree the browser opens on as JSON to stdout")
+	tuiCmd.Flags().BoolVar(&jsonSchemaFlag, "json-schema", false, "print the JSON Schema of what --json prints, then exit")
 	rootCmd.AddCommand(tuiCmd)
 }
 
@@ -118,7 +139,11 @@ func init() {
 // cobra's count check, which goclikit answers with this command's help. Words
 // after the tool usually name a subcommand, which is reached by opening the
 // tool and walking to it, so the refusal names the words and that walk.
+// --json-schema reads no tool, so the command refuses a tool beside it.
 func oneTool(cmd *cobra.Command, args []string) error {
+	if jsonSchemaFlag {
+		return nil
+	}
 	if len(args) < 2 {
 		return cobra.ExactArgs(1)(cmd, args)
 	}

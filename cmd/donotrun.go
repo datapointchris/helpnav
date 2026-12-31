@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bufio"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/datapointchris/goclikit"
 	"github.com/spf13/cobra"
 )
 
@@ -28,16 +30,24 @@ The list is written by hand. Add to it in the file named after the list: one
 tool per line, a reason after the name, and ` + "`#`" + ` for a comment.
 
 The list goes to stdout and the file's name to stderr, so a pipe carries only
-tools. --json prints both as one document, whose shape is in
-cmd/do-not-run.schema.json in helpnav's repository. When the file is there and
-cannot be read whole, the rest of the list is printed and the exit status is 1.`,
+tools. --json prints both as one document, and --json-schema prints that
+document's JSON Schema. When the file is there and cannot be read whole, the
+rest of the list is printed and the exit status is 1.`,
 	Example: `  helpnav do-not-run         see which tools are refused, why, and the file to edit
-  helpnav do-not-run --json | jq -r '.tools[].name'`,
+  helpnav do-not-run --json | jq -r '.tools[].name'
+  helpnav do-not-run --json-schema    the shape --json follows`,
 	Args:          cobra.NoArgs,
 	SilenceErrors: true,
 	SilenceUsage:  true,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		out := cmd.OutOrStdout()
+		if doNotRunJSONSchemaFlag {
+			if doNotRunJSONFlag {
+				return goclikit.UsageError(errors.New("--json-schema prints the shape --json follows, so give one of them"))
+			}
+			_, err := out.Write(doNotRunSchema)
+			return err
+		}
 		// A list that may be short is still printed, then fails the command.
 		tools, notRead := doNotRunList()
 		if doNotRunJSONFlag {
@@ -62,10 +72,20 @@ cannot be read whole, the rest of the list is printed and the exit status is 1.`
 	},
 }
 
-var doNotRunJSONFlag bool
+var (
+	doNotRunJSONFlag       bool
+	doNotRunJSONSchemaFlag bool
+)
+
+// doNotRunSchema is the shape --json prints, which --json-schema prints in
+// turn, so an installed binary answers for its own output.
+//
+//go:embed do-not-run.schema.json
+var doNotRunSchema []byte
 
 func init() {
 	doNotRunCmd.Flags().BoolVar(&doNotRunJSONFlag, "json", false, "print the list and the file to edit as JSON to stdout")
+	doNotRunCmd.Flags().BoolVar(&doNotRunJSONSchemaFlag, "json-schema", false, "print the JSON Schema of what --json prints, then exit")
 	rootCmd.AddCommand(doNotRunCmd)
 }
 
